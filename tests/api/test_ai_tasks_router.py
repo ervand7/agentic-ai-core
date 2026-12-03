@@ -7,12 +7,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.domains.ai_tasks.api.dependencies import (
+    get_agents_sdk_research_service,
     get_ai_tasks_service,
     get_langgraph_research_agent_service,
     get_research_agent_service,
 )
 from app.domains.ai_tasks.api.schemas import (
+    AgentHandoffResult,
     AgentIterationResult,
+    AgentsSDKResearchResponse,
     AnalyzeTextResponse,
     AskResponse,
     ClassifyResponse,
@@ -236,6 +239,51 @@ class TestResearchAgent:
         resp = client.post("/research-agent", json={"topic": "x", "max_iterations": 3})
         assert resp.status_code == 200
         assert research_agent_service.run.await_args.kwargs["max_iterations"] == 3
+
+
+@pytest.fixture
+def agents_sdk_service() -> MagicMock:
+    """Mocked OpenAI Agents SDK workflow injected via dependency override."""
+    mock = MagicMock()
+    mock.run = AsyncMock(
+        return_value=AgentsSDKResearchResponse(
+            **_agent_response("retry logic").model_dump(),
+            handoffs=[
+                AgentHandoffResult(source="planner", target="researcher"),
+                AgentHandoffResult(source="researcher", target="writer"),
+                AgentHandoffResult(source="writer", target="critic"),
+            ],
+            trace_id="trace_123",
+            tracing_enabled=True,
+        )
+    )
+    app.dependency_overrides[get_agents_sdk_research_service] = lambda: mock
+    return mock
+
+
+class TestAgentsSDKResearch:
+    def test_returns_report_handoffs_and_trace(self, client, agents_sdk_service):
+        resp = client.post(
+            "/research-agent-sdk",
+            json={"topic": "retry logic", "max_iterations": 4},
+        )
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["report"] == "report:retry logic"
+        assert body["handoffs"][-1] == {"source": "writer", "target": "critic"}
+        assert body["trace_id"] == "trace_123"
+        assert body["tracing_enabled"] is True
+        assert agents_sdk_service.run.await_args.kwargs["max_iterations"] == 4
+
+    def test_rejects_empty_topic(self, client, agents_sdk_service):
+        resp = client.post(
+            "/research-agent-sdk",
+            json={"topic": ""},
+        )
+
+        assert resp.status_code == 422
+        agents_sdk_service.run.assert_not_awaited()
 
 
 def _langgraph_response(status: str) -> LangGraphResearchAgentResponse:

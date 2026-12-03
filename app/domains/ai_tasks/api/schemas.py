@@ -186,3 +186,18 @@ class LangGraphResearchAgentResponse(ResearchAgentResponse):
     status: Literal["completed", "awaiting_approval"]
     revisions: int = 0
     pending_tool_calls: list[PendingToolCall] = Field(default_factory=list)
+
+
+class AgentHandoffResult(BaseModel):
+    """One transfer of control between OpenAI Agents SDK specialists."""
+
+    source: str
+    target: str
+
+
+class AgentsSDKResearchResponse(ResearchAgentResponse):
+    """Research response plus SDK handoff and tracing metadata."""
+
+    handoffs: list[AgentHandoffResult] = Field(default_factory=list)
+    trace_id: str
+    tracing_enabled: bool

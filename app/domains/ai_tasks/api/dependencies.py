@@ -2,12 +2,17 @@
 
 from contextlib import asynccontextmanager
 from functools import lru_cache
-from typing import AsyncIterator
+from typing import AsyncIterator, cast
 
+from agents import OpenAIProvider
 from fastapi import FastAPI, Request
+from openai import AsyncOpenAI
 
 from app.domains.ai_tasks.application.langgraph_research_agent_service import (
     LangGraphResearchAgentService,
+)
+from app.domains.ai_tasks.application.agents_sdk_research_service import (
+    AgentsSDKResearchService,
 )
 from app.domains.ai_tasks.application.research_agent_service import ResearchAgentService
 from app.domains.ai_tasks.application.ai_tasks_service import AITasksService
@@ -37,6 +42,18 @@ def get_research_agent_service() -> ResearchAgentService:
         llm_provider=OpenAILLMProvider(get_openai_client()),
         settings=get_settings(),
         document_search=get_search_documents_service(),
+    )
+
+
+@lru_cache
+def get_agents_sdk_research_service() -> AgentsSDKResearchService:
+    """Compose the research workflow implemented with the OpenAI Agents SDK."""
+    return AgentsSDKResearchService(
+        settings=get_settings(),
+        document_search=get_search_documents_service(),
+        model_provider=OpenAIProvider(
+            openai_client=cast(AsyncOpenAI, cast(object, get_openai_client()))
+        ),
     )
 
 

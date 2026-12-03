@@ -163,6 +163,23 @@ const TOOLS = [
     ],
   },
   {
+    id: "research-agent-sdk",
+    group: "Agents",
+    name: "Research (Agents SDK)",
+    icon: "◎",
+    method: "POST",
+    path: "/research-agent-sdk",
+    kind: "json",
+    title: "Research workflow (OpenAI Agents SDK)",
+    desc: "The same workflow as specialist agents: planner → researcher → writer → critic, connected by SDK handoffs with guardrails and tracing.",
+    fields: [
+      { name: "topic", label: "Topic", type: "textarea", required: true,
+        placeholder: "How does this project handle retries and timeouts?" },
+      { name: "max_iterations", label: "Max research turns", type: "number", required: false,
+        min: 1, max: 10, placeholder: "6", hint: "Optional — caps research turns; specialist handoffs are added automatically." },
+    ],
+  },
+  {
     id: "upload",
     group: "Documents",
     name: "Upload",
@@ -604,6 +621,15 @@ function renderAgent(block, data) {
     data.iterations.forEach((step) => block.appendChild(agentStepCard(step)));
   }
 
+  if (Array.isArray(data.handoffs) && data.handoffs.length) {
+    block.appendChild(sectionLabel(`Handoffs (${data.handoffs.length})`));
+    const list = el("ol", "agent-plan");
+    data.handoffs.forEach((handoff) =>
+      list.appendChild(el("li", null, `${handoff.source} → ${handoff.target}`))
+    );
+    block.appendChild(list);
+  }
+
   // Self-critique
   if (data.critique) {
     block.appendChild(sectionLabel("Self-critique"));
@@ -615,6 +641,10 @@ function renderAgent(block, data) {
   if (data.model) meta.push(["Model", data.model]);
   if (data.tokens_used !== undefined) meta.push(["Tokens", data.tokens_used]);
   if (data.prompt_version) meta.push(["Prompt", data.prompt_version]);
+  if (data.trace_id) meta.push(["Trace ID", data.trace_id]);
+  if (data.tracing_enabled !== undefined) {
+    meta.push(["SDK tracing", data.tracing_enabled ? "enabled" : "disabled"]);
+  }
   if (meta.length) {
     block.appendChild(el("hr", "divider"));
     block.appendChild(metaRow(meta));

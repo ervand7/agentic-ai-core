@@ -17,10 +17,11 @@
 <br/>
 <img src="https://img.shields.io/badge/LangChain-RAG%20chain-1C3C3C?style=for-the-badge&logo=langchain&logoColor=white"/>
 <img src="https://img.shields.io/badge/LangGraph-Agent%20graph-FF6F00?style=for-the-badge&logo=langgraph&logoColor=white"/>
+<img src="https://img.shields.io/badge/OpenAI%20Agents-SDK-412991?style=for-the-badge&logo=openai&logoColor=white"/>
 <img src="https://img.shields.io/badge/Pydantic-v2-E92063?style=for-the-badge&logo=pydantic&logoColor=white"/>
 <img src="https://img.shields.io/badge/Docker-compose-2496ED?style=for-the-badge&logo=docker&logoColor=white"/>
 <br/>
-<img src="https://img.shields.io/badge/tests-345%20passing-2EA44F?style=flat-square&logo=pytest&logoColor=white"/>
+<img src="https://img.shields.io/badge/tests-353%20passing-2EA44F?style=flat-square&logo=pytest&logoColor=white"/>
 <img src="https://img.shields.io/badge/mypy-clean-2A6DB2?style=flat-square"/>
 <img src="https://img.shields.io/badge/ruff-lint%20%2B%20format-D7FF64?style=flat-square&logo=ruff&logoColor=black"/>
 <img src="https://img.shields.io/badge/architecture-DDD%20%2B%20Hexagonal-8A2BE2?style=flat-square"/>
@@ -43,8 +44,8 @@ It ships with a **built-in single-page web UI**, so every endpoint can be tried 
 No separate frontend server needed.
 
 > [!TIP]
-> Several features exist in **two flavors side by side** — hand-written and framework-based —
-> so you can compare plain Python against **LangChain** and **LangGraph** on the same data.
+> Several features exist in multiple flavors side by side, so you can compare plain Python,
+> **LangChain**, **LangGraph**, and the **OpenAI Agents SDK** on the same data.
 
 <img src="https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/rainbow.png" width="100%"/>
 
@@ -121,6 +122,16 @@ similarity scores, and chunk counts — secrets never logged.
 
 </td>
 </tr>
+<tr>
+<td colspan="3" valign="top">
+
+### ◎ OpenAI Agents SDK
+The research workflow rebuilt as four specialists — planner, researcher, writer,
+and critic — using typed **handoffs**, function tools, guardrails, structured
+output, usage accounting, and built-in tracing.
+
+</td>
+</tr>
 </table>
 
 <img src="https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/rainbow.png" width="100%"/>
@@ -145,6 +156,7 @@ flowchart LR
         S3["Research agent<br/>(LangGraph)"]:::lg
         S4["Ingest · Search · Ask"]:::app
         S5["Ask (LangChain)"]:::lc
+        S6["Research workflow<br/>(OpenAI Agents SDK)"]:::sdk
     end
 
     subgraph DOMAIN["💎 Domain · ports"]
@@ -155,12 +167,14 @@ flowchart LR
 
     subgraph INFRA["🔌 Infrastructure · adapters"]
         O["OpenAI client<br/>retries · timeouts"]:::infra
+        OA["OpenAI Agents SDK<br/>handoffs · tracing"]:::sdk
         Q["Qdrant store<br/>hybrid scoring"]:::infra
     end
 
-    R1 --> S1 & S2 & S3
+    R1 --> S1 & S2 & S3 & S6
     R2 --> S4 & S5
     S1 & S2 & S3 --> P1
+    S6 --> OA
     S4 & S5 --> P2 & P3
     P1 & P2 --> O
     P3 --> Q
@@ -170,6 +184,7 @@ flowchart LR
     classDef app fill:#7F00FF,stroke:#5a00b3,color:#fff
     classDef lg fill:#FF6F00,stroke:#c25400,color:#fff
     classDef lc fill:#1C3C3C,stroke:#0d1f1f,color:#fff
+    classDef sdk fill:#412991,stroke:#2c1b63,color:#fff
     classDef dom fill:#E100FF,stroke:#a000b8,color:#fff
     classDef infra fill:#DC244C,stroke:#a01836,color:#fff
 ```
@@ -312,6 +327,7 @@ Interactive docs live at **`/docs`**. Ready-to-run `curl` examples for every end
 | ![POST](https://img.shields.io/badge/POST-FF6F00?style=flat-square) | `/research-agent` | Multi-step research agent: report plus full trace |
 | ![POST](https://img.shields.io/badge/POST-FF6F00?style=flat-square) | `/research-agent-langgraph` | LangGraph agent: critic revision loop, pauses for human approval |
 | ![POST](https://img.shields.io/badge/POST-FF6F00?style=flat-square) | `/research-agent-langgraph/resume` | Approve or reject a paused run's tool calls and continue it |
+| ![POST](https://img.shields.io/badge/POST-412991?style=flat-square) | `/research-agent-sdk` | OpenAI Agents SDK: specialist handoffs, guardrails, and tracing |
 
 ### 📚 Documents · Search & RAG
 
@@ -349,6 +365,7 @@ Source of truth: [`app/shared/config.py`](app/shared/config.py).
 | `AGENT_ENABLE_REFLECTION` | Run the agent's self-critique pass | `true` |
 | `AGENT_MAX_REVISIONS` | Extra research rounds the LangGraph critic may request | `1` |
 | `AGENT_NODE_MAX_ATTEMPTS` | LangGraph node attempts on transient LLM errors | `2` |
+| `AGENTS_SDK_TRACING_ENABLED` | Export OpenAI Agents SDK traces without sensitive content | `true` |
 | `LANGGRAPH_POSTGRES_URL` | Postgres for LangGraph checkpoints (empty = in memory) | `postgresql://postgres:postgres@localhost:5432/agentic_ai` |
 | `PROMPT_*_SYSTEM` | Tunable system prompts per task | sensible defaults |
 
@@ -364,7 +381,7 @@ Prompts are versioned in `app/domains/ai_tasks/domain/prompts.py` — bump a pro
 | Signal | Details |
 | --- | --- |
 | 🆔 **Request identity** | `request_id`, also returned in the `x-request-id` response header |
-| 🧠 **Model activity** | endpoint name, model name, latency, and token usage |
+| 🧠 **Model activity** | endpoint name, model name, latency, token usage, and Agents SDK traces |
 | 📄 **Document ingestion** | chunk counts for uploads |
 | 🎯 **Search quality** | similarity scores and search latency |
 | 🚨 **Failures** | errors, mapped to clean HTTP status codes |
@@ -386,6 +403,7 @@ Prompts are versioned in `app/domains/ai_tasks/domain/prompts.py` — bump a pro
 | 📚 | [RAG pipeline](doc/5.%20RAG_PIPELINE.md) |
 | ⛓ | [LangChain](doc/6.%20LANGCHAIN.md) |
 | 🕸 | [LangGraph](doc/7.%20LANGGRAPH.md) |
+| ◎ | [OpenAI Agents SDK](doc/8.%20OPENAI_AGENTS_SDK.md) |
 
 ## ⚠️ Current Limitations
 

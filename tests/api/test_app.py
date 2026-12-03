@@ -32,6 +32,7 @@ def test_openapi_lists_document_and_ai_routes(client):
     assert "/documents/ask" in paths
     assert "/ask" in paths
     assert "/classify" in paths
+    assert "/research-agent-sdk" in paths
     assert "/health" in paths
 
 

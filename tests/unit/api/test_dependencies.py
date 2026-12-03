@@ -9,6 +9,9 @@ from app.domains.ai_tasks.application.ai_tasks_service import AITasksService
 from app.domains.ai_tasks.application.langgraph_research_agent_service import (
     LangGraphResearchAgentService,
 )
+from app.domains.ai_tasks.application.agents_sdk_research_service import (
+    AgentsSDKResearchService,
+)
 from app.domains.documents.api import dependencies as doc_deps
 from app.domains.documents.application.answer_question_service import (
     AnswerQuestionService,
@@ -28,11 +31,13 @@ def clear_caches():
     doc_deps.get_embedding_provider.cache_clear()
     doc_deps.get_answer_generator.cache_clear()
     ai_deps.get_ai_tasks_service.cache_clear()
+    ai_deps.get_agents_sdk_research_service.cache_clear()
     yield
     doc_deps.get_vector_store.cache_clear()
     doc_deps.get_embedding_provider.cache_clear()
     doc_deps.get_answer_generator.cache_clear()
     ai_deps.get_ai_tasks_service.cache_clear()
+    ai_deps.get_agents_sdk_research_service.cache_clear()
 
 
 class TestDocumentSingletons:
@@ -70,6 +75,12 @@ class TestAITasksDependency:
         second = ai_deps.get_ai_tasks_service()
         assert first is second
         assert isinstance(first, AITasksService)
+
+    def test_agents_sdk_service_is_cached_singleton(self):
+        first = ai_deps.get_agents_sdk_research_service()
+        second = ai_deps.get_agents_sdk_research_service()
+        assert first is second
+        assert isinstance(first, AgentsSDKResearchService)
 
 
 class TestLangGraphLifespan:

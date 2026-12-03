@@ -4,11 +4,13 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
 from app.domains.ai_tasks.api.dependencies import (
+    get_agents_sdk_research_service,
     get_ai_tasks_service,
     get_langgraph_research_agent_service,
     get_research_agent_service,
 )
 from app.domains.ai_tasks.api.schemas import (
+    AgentsSDKResearchResponse,
     AnalyzeTextRequest,
     AnalyzeTextResponse,
     AskRequest,
@@ -30,6 +32,9 @@ from app.domains.ai_tasks.api.schemas import (
 )
 from app.domains.ai_tasks.application.langgraph_research_agent_service import (
     LangGraphResearchAgentService,
+)
+from app.domains.ai_tasks.application.agents_sdk_research_service import (
+    AgentsSDKResearchService,
 )
 from app.domains.ai_tasks.application.research_agent_service import ResearchAgentService
 from app.domains.ai_tasks.application.ai_tasks_service import AITasksService
@@ -137,6 +142,23 @@ async def research_agent(
     service: ResearchAgentService = Depends(get_research_agent_service),
 ) -> ResearchAgentResponse:
     """Run the multistep research agent and return a report plus its trace."""
+    return await service.run(
+        payload.topic,
+        request.state.request_id,
+        max_iterations=payload.max_iterations,
+    )
+
+
+@router.post(
+    "/research-agent-sdk",
+    response_model=AgentsSDKResearchResponse,
+)
+async def research_agent_sdk(
+    payload: ResearchAgentRequest,
+    request: Request,
+    service: AgentsSDKResearchService = Depends(get_agents_sdk_research_service),
+) -> AgentsSDKResearchResponse:
+    """Run the research workflow with OpenAI Agents SDK specialists."""
     return await service.run(
         payload.topic,
         request.state.request_id,

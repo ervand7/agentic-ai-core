@@ -25,7 +25,7 @@ async def app_lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
 
 
-app = FastAPI(title="AI Backend", version="3.1.0", lifespan=app_lifespan)
+app = FastAPI(title="AI Backend", version="3.2.0", lifespan=app_lifespan)
 app.include_router(ai_tasks_router)
 app.include_router(documents_router)
 app.include_router(web_router)
