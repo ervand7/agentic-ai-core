@@ -56,9 +56,7 @@ class TestWorkflow:
 
         runner.run = AsyncMock(side_effect=run)
         monkeypatch.setattr(Runner, "run", runner.run)
-        response = await _service().run(
-            "retry behavior", "req-1", max_iterations=2
-        )
+        response = await _service().run("retry behavior", "req-1", max_iterations=2)
 
         assert response.report == "Final grounded report [1]."
         assert response.plan == ["Search retries", "Summarize"]

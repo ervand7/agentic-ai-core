@@ -19,6 +19,10 @@ from app.domains.ai_tasks.application.ai_tasks_service import AITasksService
 from app.domains.ai_tasks.infrastructure.langgraph_checkpointer import (
     open_checkpointer,
 )
+from app.domains.ai_tasks.infrastructure.mcp_tool_runner import (
+    connect_research_tools,
+    research_mcp_server,
+)
 from app.domains.ai_tasks.infrastructure.openai_llm_provider import OpenAILLMProvider
 from app.domains.documents.api.dependencies import get_search_documents_service
 from app.shared.config import get_settings
@@ -43,6 +47,20 @@ def get_research_agent_service() -> ResearchAgentService:
         settings=get_settings(),
         document_search=get_search_documents_service(),
     )
+
+
+async def get_mcp_research_agent_service() -> AsyncIterator[ResearchAgentService]:
+    """Use the same agent loop with one MCP session for this request."""
+    settings = get_settings()
+    async with connect_research_tools(
+        research_mcp_server(settings), timeout=settings.OPENAI_TIMEOUT_SECONDS
+    ) as runner:
+        yield ResearchAgentService(
+            llm_provider=OpenAILLMProvider(get_openai_client()),
+            settings=settings,
+            tool_runner=runner,
+            tools=runner.tools,
+        )
 
 
 @lru_cache

@@ -22,6 +22,7 @@ langgraph = "^1.2.24"
 langgraph-checkpoint-postgres = "^3.2.1"
 psycopg = {extras = ["binary"], version = "^3.3.9"}
 openai-agents = "^0.26.2"
+mcp = "~2.3.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^9.0.3"

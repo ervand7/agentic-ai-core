@@ -146,6 +146,23 @@ const TOOLS = [
     ],
   },
   {
+    id: "research-agent-mcp",
+    group: "Agents",
+    name: "Research Agent (MCP)",
+    icon: "⤳",
+    method: "POST",
+    path: "/research-agent-mcp",
+    kind: "json",
+    title: "Research agent (MCP)",
+    desc: "The hand-written research agent searches uploaded documents through a local MCP server.",
+    fields: [
+      { name: "topic", label: "Topic", type: "textarea", required: true,
+        placeholder: "How does this project handle retries and timeouts?" },
+      { name: "max_iterations", label: "Max iterations", type: "number", required: false,
+        min: 1, max: 10, placeholder: "6", hint: "Optional — hard cap on agent loop steps (1-10)." },
+    ],
+  },
+  {
     id: "research-agent-langgraph",
     group: "Agents",
     name: "Research Agent (LangGraph)",

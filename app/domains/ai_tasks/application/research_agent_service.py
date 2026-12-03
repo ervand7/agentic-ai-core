@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
+from typing import Any, Optional, Protocol
 
 from openai.types.chat import (
     ChatCompletionSystemMessageParam,
@@ -28,7 +28,7 @@ from app.domains.ai_tasks.domain.agent import (
     AgentStopReason,
     ResearchPlan,
 )
-from app.domains.ai_tasks.domain.ports import LLMProvider
+from app.domains.ai_tasks.domain.ports import LLMProvider, ToolCall
 from app.domains.ai_tasks.domain.prompts import get_prompts
 from app.domains.ai_tasks.domain.response_formats import (
     AGENT_CRITIQUE_RESPONSE_FORMAT,
@@ -50,6 +50,16 @@ AGENT_PROMPT_KEY = "research_agent_v1"
 CRITIC_PROMPT_KEY = "research_agent_critic_v1"
 
 
+class ResearchToolRunner(Protocol):
+    async def execute(
+        self,
+        call: ToolCall,
+        *,
+        request_id: str,
+        approved_tool_call_ids: Optional[set[str]] = None,
+    ) -> ToolExecutionResult: ...
+
+
 class ResearchAgentService:
     """Goal-driven agent that researches a topic and writes a final report."""
 
@@ -59,7 +69,7 @@ class ResearchAgentService:
         llm_provider: LLMProvider,
         settings: Settings,
         document_search: Optional[SearchDocumentsService] = None,
-        tool_runner: Optional[ToolRunner] = None,
+        tool_runner: Optional[ResearchToolRunner] = None,
         tools: Optional[list[dict[str, Any]]] = None,
     ):
         self._llm = llm_provider

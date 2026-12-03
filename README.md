@@ -325,6 +325,7 @@ Interactive docs live at **`/docs`**. Ready-to-run `curl` examples for every end
 | Method | Endpoint | Description |
 | :---: | --- | --- |
 | ![POST](https://img.shields.io/badge/POST-FF6F00?style=flat-square) | `/research-agent` | Multi-step research agent: report plus full trace |
+| ![POST](https://img.shields.io/badge/POST-FF6F00?style=flat-square) | `/research-agent-mcp` | Same hand-written agent with document search over local MCP |
 | ![POST](https://img.shields.io/badge/POST-FF6F00?style=flat-square) | `/research-agent-langgraph` | LangGraph agent: critic revision loop, pauses for human approval |
 | ![POST](https://img.shields.io/badge/POST-FF6F00?style=flat-square) | `/research-agent-langgraph/resume` | Approve or reject a paused run's tool calls and continue it |
 | ![POST](https://img.shields.io/badge/POST-412991?style=flat-square) | `/research-agent-sdk` | OpenAI Agents SDK: specialist handoffs, guardrails, and tracing |
@@ -404,6 +405,7 @@ Prompts are versioned in `app/domains/ai_tasks/domain/prompts.py` — bump a pro
 | ⛓ | [LangChain](doc/6.%20LANGCHAIN.md) |
 | 🕸 | [LangGraph](doc/7.%20LANGGRAPH.md) |
 | ◎ | [OpenAI Agents SDK](doc/8.%20OPENAI_AGENTS_SDK.md) |
+| 🔌 | [MCP](doc/9.%20MCP.md) |
 
 ## ⚠️ Current Limitations
 

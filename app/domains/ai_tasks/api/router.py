@@ -7,6 +7,7 @@ from app.domains.ai_tasks.api.dependencies import (
     get_agents_sdk_research_service,
     get_ai_tasks_service,
     get_langgraph_research_agent_service,
+    get_mcp_research_agent_service,
     get_research_agent_service,
 )
 from app.domains.ai_tasks.api.schemas import (
@@ -142,6 +143,22 @@ async def research_agent(
     service: ResearchAgentService = Depends(get_research_agent_service),
 ) -> ResearchAgentResponse:
     """Run the multistep research agent and return a report plus its trace."""
+    return await service.run(
+        payload.topic,
+        request.state.request_id,
+        max_iterations=payload.max_iterations,
+    )
+
+
+@router.post("/research-agent-mcp", response_model=ResearchAgentResponse)
+async def research_agent_mcp(
+    payload: ResearchAgentRequest,
+    request: Request,
+    service: ResearchAgentService = Depends(
+        get_mcp_research_agent_service, scope="function"
+    ),
+) -> ResearchAgentResponse:
+    """Run the handwritten research agent with MCP document search."""
     return await service.run(
         payload.topic,
         request.state.request_id,
