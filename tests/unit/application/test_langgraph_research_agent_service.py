@@ -1,6 +1,7 @@
 """Unit tests for the LangGraph research agent: workers, critic, approvals, retries."""
 
 import json
+from asyncio import gather
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -265,6 +266,7 @@ class TestHumanApproval:
         assert resp.status == "awaiting_approval"
         assert resp.stop_reason == "awaiting_approval"
         assert resp.report == ""
+        assert resp.approval_id
         assert resp.pending_tool_calls[0].name == "create_ticket"
         assert resp.tool_calls == []
 
@@ -281,11 +283,22 @@ class TestHumanApproval:
         ]
 
         paused = await service.run("topic", "req-1")
-        resp = await service.resume(paused.thread_id, "req-2", approved=True)
+        decision = {"approval_id": paused.approval_id, "approved": True}
+        runner = service._tool_runner
+        with patch.object(runner, "execute", wraps=runner.execute) as execute:
+            resp, duplicate = await gather(
+                service.resume(paused.thread_id, "req-2", **decision),
+                service.resume(paused.thread_id, "req-3", **decision),
+                return_exceptions=True,
+            )
 
+        execute.assert_awaited_once()
+        assert isinstance(duplicate, ResearchRunNotFoundError)
         assert resp.status == "completed"
+        assert resp.approval_id is None
         assert resp.thread_id == paused.thread_id
         assert resp.report == "Report, ticket drafted"
+        assert len(resp.tool_calls) == 1
         assert resp.tool_calls[0].name == "create_ticket"
         assert resp.tool_calls[0].status == "executed"
         assert resp.tool_calls[0].result["draft_id"].startswith("TICKET-DRAFT-")
@@ -303,7 +316,9 @@ class TestHumanApproval:
         ]
 
         paused = await service.run("topic", "req-1")
-        resp = await service.resume(paused.thread_id, "req-2", approved=False)
+        resp = await service.resume(
+            paused.thread_id, "req-2", approval_id=paused.approval_id, approved=False
+        )
 
         assert resp.status == "completed"
         assert resp.tool_calls[0].status == "rejected"
@@ -311,10 +326,32 @@ class TestHumanApproval:
         last_messages = _complete_with_tools(provider).await_args.kwargs["messages"]
         assert "Rejected by the human reviewer" in last_messages[-1]["content"]
 
+    async def test_old_approval_cannot_resume_a_new_interrupt(self, provider):
+        settings = Settings(AGENT_ENABLE_REFLECTION=False)
+        service = _service(provider, settings)
+        _complete(provider).side_effect = [_plan_result(["a"])]
+        _complete_with_tools(provider).side_effect = [
+            _ticket_step(),
+            _tool_step("create_ticket", {"title": "Another", "description": "Review"}),
+        ]
+        first = await service.run("topic", "req-1")
+        second = await service.resume(
+            first.thread_id, "req-2", approval_id=first.approval_id, approved=True
+        )
+        assert second.status == "awaiting_approval"
+        assert second.approval_id != first.approval_id
+
+        with pytest.raises(ResearchRunNotFoundError, match="not pending"):
+            await service.resume(
+                first.thread_id, "req-3", approval_id=first.approval_id, approved=True
+            )
+
     async def test_resume_unknown_thread_raises(self, provider):
         service = _service(provider, Settings())
-        with pytest.raises(ResearchRunNotFoundError, match="missing-thread"):
-            await service.resume("missing-thread", "req-1", approved=True)
+        with pytest.raises(ResearchRunNotFoundError, match="not pending"):
+            await service.resume(
+                "missing-thread", "req-1", approval_id="unknown", approved=True
+            )
 
     async def test_resume_finished_thread_raises(self, provider):
         settings = Settings(AGENT_ENABLE_REFLECTION=False)
@@ -325,4 +362,6 @@ class TestHumanApproval:
         finished = await service.run("topic", "req-1")
 
         with pytest.raises(ResearchRunNotFoundError):
-            await service.resume(finished.thread_id, "req-2", approved=True)
+            await service.resume(
+                finished.thread_id, "req-2", approval_id="unknown", approved=True
+            )

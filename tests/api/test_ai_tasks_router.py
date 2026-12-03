@@ -5,7 +5,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
+from app.domains.ai_tasks.api import dependencies
 from app.domains.ai_tasks.api.dependencies import (
     get_agents_sdk_research_service,
     get_ai_tasks_service,
@@ -291,6 +293,7 @@ def _langgraph_response(status: str) -> LangGraphResearchAgentResponse:
         **_agent_response("retry logic").model_dump(),
         thread_id="thread-1",
         status=status,
+        approval_id="approval-1" if status == "awaiting_approval" else None,
         pending_tool_calls=[
             PendingToolCall(id="call_1", name="create_ticket", arguments="{}")
         ]
@@ -309,6 +312,16 @@ def langgraph_agent_service() -> MagicMock:
     return mock
 
 
+@pytest.fixture
+def reviewer_headers(monkeypatch) -> dict[str, str]:
+    token = "test-reviewer-token"
+    settings = dependencies.get_settings().model_copy(
+        update={"LANGGRAPH_REVIEWER_TOKEN": SecretStr(token)}
+    )
+    monkeypatch.setattr(dependencies, "get_settings", lambda: settings)
+    return {"Authorization": f"Bearer {token}"}
+
+
 class TestLangGraphResearchAgent:
     def test_start_returns_paused_run(self, client, langgraph_agent_service):
         resp = client.post(
@@ -318,25 +331,73 @@ class TestLangGraphResearchAgent:
         body = resp.json()
         assert body["status"] == "awaiting_approval"
         assert body["thread_id"] == "thread-1"
+        assert body["approval_id"] == "approval-1"
         assert body["pending_tool_calls"][0]["name"] == "create_ticket"
         assert langgraph_agent_service.run.await_args.kwargs["max_iterations"] == 3
 
-    def test_resume_passes_decision(self, client, langgraph_agent_service):
+    def test_resume_passes_decision(
+        self, client, langgraph_agent_service, reviewer_headers
+    ):
         resp = client.post(
             "/research-agent-langgraph/resume",
-            json={"thread_id": "thread-1", "approved": "yes"},
+            headers=reviewer_headers,
+            json={
+                "thread_id": "thread-1",
+                "approval_id": "approval-1",
+                "approved": True,
+            },
         )
         assert resp.status_code == 200
         assert resp.json()["status"] == "completed"
         args = langgraph_agent_service.resume.await_args
         assert args.args[0] == "thread-1"
+        assert args.kwargs["approval_id"] == "approval-1"
         assert args.kwargs["approved"] is True
 
-    def test_resume_unknown_thread_maps_to_404(self, client, langgraph_agent_service):
+    @pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer wrong-token"}])
+    def test_resume_requires_reviewer(
+        self, client, langgraph_agent_service, reviewer_headers, headers
+    ):
+        resp = client.post(
+            "/research-agent-langgraph/resume",
+            headers=headers,
+            json={
+                "thread_id": "thread-1",
+                "approval_id": "approval-1",
+                "approved": True,
+            },
+        )
+        assert resp.status_code == 401
+        assert resp.headers["WWW-Authenticate"] == "Bearer"
+        langgraph_agent_service.resume.assert_not_awaited()
+
+    @pytest.mark.parametrize(
+        "decision",
+        [{"approved": True}, {"approval_id": "approval-1", "approved": "yes"}],
+    )
+    def test_resume_requires_explicit_decision_for_an_approval(
+        self, client, langgraph_agent_service, reviewer_headers, decision
+    ):
+        resp = client.post(
+            "/research-agent-langgraph/resume",
+            headers=reviewer_headers,
+            json={"thread_id": "thread-1", **decision},
+        )
+        assert resp.status_code == 422
+        langgraph_agent_service.resume.assert_not_awaited()
+
+    def test_resume_unknown_thread_maps_to_404(
+        self, client, langgraph_agent_service, reviewer_headers
+    ):
         langgraph_agent_service.resume.side_effect = ResearchRunNotFoundError("nope")
         resp = client.post(
             "/research-agent-langgraph/resume",
-            json={"thread_id": "missing", "approved": True},
+            headers=reviewer_headers,
+            json={
+                "thread_id": "missing",
+                "approval_id": "approval-1",
+                "approved": True,
+            },
         )
         assert resp.status_code == 404
         assert resp.json()["detail"] == "nope"

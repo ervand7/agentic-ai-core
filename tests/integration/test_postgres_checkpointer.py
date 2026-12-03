@@ -99,7 +99,9 @@ async def test_paused_run_resumes_after_restart(postgres_url):
         after = LangGraphResearchAgentService(
             llm_provider=provider, settings=settings, checkpointer=checkpointer
         )
-        resp = await after.resume(paused.thread_id, "req-2", approved=True)
+        resp = await after.resume(
+            paused.thread_id, "req-2", approval_id=paused.approval_id, approved=True
+        )
 
     assert paused.status == "awaiting_approval"
     assert resp.status == "completed"

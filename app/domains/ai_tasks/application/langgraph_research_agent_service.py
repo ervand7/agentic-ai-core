@@ -17,7 +17,7 @@ New compared to the plain loop:
 - separate worker roles, with a dedicated writer producing the final report;
 - the critic can send the report back for another research round;
 - the run pauses (human-in-the-loop) before any tool that is not read-only and
-  continues after `resume(thread_id, approved=...)`;
+  continues after a decision for that specific interrupt;
 - LLM workers are retried on transient provider errors (`RetryPolicy`).
 """
 
@@ -25,9 +25,11 @@ from __future__ import annotations
 
 import json
 import logging
+from asyncio import Lock
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal, Optional, cast
 from uuid import uuid4
+from weakref import WeakValueDictionary
 
 from langchain_core.runnables import RunnableConfig
 from openai.types.chat import (
@@ -96,7 +98,7 @@ TRANSIENT_LLM_ERRORS = (LLMTimeoutError, LLMRateLimitError, LLMTemporaryError)
 
 
 class ResearchRunNotFoundError(Exception):
-    """Raised when resuming a thread that has no run paused for approval."""
+    """Raised when the requested approval is not pending on the thread."""
 
 
 @dataclass
@@ -155,6 +157,7 @@ class LangGraphResearchAgentService(ResearchAgentService):
         self._graph: Any = self._build_graph().compile(
             checkpointer=checkpointer or InMemorySaver()
         )
+        self._resume_locks: WeakValueDictionary[str, Lock] = WeakValueDictionary()
 
     async def run(
         self,
@@ -174,17 +177,20 @@ class LangGraphResearchAgentService(ResearchAgentService):
         return await self._response(thread_id, config)
 
     async def resume(
-        self, thread_id: str, request_id: str, *, approved: bool
+        self, thread_id: str, request_id: str, *, approval_id: str, approved: bool
     ) -> LangGraphResearchAgentResponse:
-        """Continue a paused run with the human approval decision."""
+        """Apply the decision only to the matching pending interrupt."""
         config = self._config(thread_id, request_id)
-        snapshot = await self._graph.aget_state(config)
-        if not snapshot.interrupts:
-            raise ResearchRunNotFoundError(
-                f"No research run is waiting for approval with thread_id={thread_id}."
-            )
-        await self._graph.ainvoke(Command(resume=approved), config)
-        return await self._response(thread_id, config)
+        # Serialize decisions for this run within the app process.
+        lock = self._resume_locks.setdefault(thread_id, Lock())
+        async with lock:
+            snapshot: StateSnapshot = await self._graph.aget_state(config)
+            if not any(item.id == approval_id for item in snapshot.interrupts):
+                raise ResearchRunNotFoundError(
+                    "This approval is not pending on the research run."
+                )
+            await self._graph.ainvoke(Command(resume={approval_id: approved}), config)
+            return await self._response(thread_id, config)
 
     def _build_graph(self) -> Any:
         # Tools are not retried: they may have side effects and hold the interrupt.
@@ -485,6 +491,7 @@ class LangGraphResearchAgentService(ResearchAgentService):
         return LangGraphResearchAgentResponse(
             thread_id=thread_id,
             status=status,
+            approval_id=snapshot.interrupts[0].id if awaiting_approval else None,
             topic=values["topic"],
             report="" if awaiting_approval else values["report"],
             plan=values.get("plan", []),

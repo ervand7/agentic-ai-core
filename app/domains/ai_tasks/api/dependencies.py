@@ -2,10 +2,12 @@
 
 from contextlib import asynccontextmanager
 from functools import lru_cache
+from secrets import compare_digest
 from typing import AsyncIterator, cast
 
 from agents import OpenAIProvider
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from openai import AsyncOpenAI
 
 from app.domains.ai_tasks.application.langgraph_research_agent_service import (
@@ -27,6 +29,22 @@ from app.domains.ai_tasks.infrastructure.openai_llm_provider import OpenAILLMPro
 from app.domains.documents.api.dependencies import get_search_documents_service
 from app.shared.config import get_settings
 from app.shared.infrastructure.openai_client import get_openai_client
+
+reviewer_bearer = HTTPBearer(auto_error=False)
+
+
+async def require_langgraph_reviewer(
+    authorization: HTTPAuthorizationCredentials | None = Depends(reviewer_bearer),
+) -> None:
+    """Only holders of the configured reviewer token can resume paused runs."""
+    token = get_settings().LANGGRAPH_REVIEWER_TOKEN.get_secret_value()
+    presented = authorization.credentials if authorization is not None else ""
+    if not token or not compare_digest(presented, token):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="A valid LangGraph reviewer token is required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
 
 @lru_cache

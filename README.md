@@ -327,7 +327,7 @@ Interactive docs live at **`/docs`**. Ready-to-run `curl` examples for every end
 | ![POST](https://img.shields.io/badge/POST-FF6F00?style=flat-square) | `/research-agent` | Multi-step research agent: report plus full trace |
 | ![POST](https://img.shields.io/badge/POST-FF6F00?style=flat-square) | `/research-agent-mcp` | Same hand-written agent with document search over local MCP |
 | ![POST](https://img.shields.io/badge/POST-FF6F00?style=flat-square) | `/research-agent-langgraph` | LangGraph agent: critic revision loop, pauses for human approval |
-| ![POST](https://img.shields.io/badge/POST-FF6F00?style=flat-square) | `/research-agent-langgraph/resume` | Approve or reject a paused run's tool calls and continue it |
+| ![POST](https://img.shields.io/badge/POST-FF6F00?style=flat-square) | `/research-agent-langgraph/resume` | Approve or reject the pending tool batch with a reviewer token |
 | ![POST](https://img.shields.io/badge/POST-412991?style=flat-square) | `/research-agent-sdk` | OpenAI Agents SDK: specialist handoffs, guardrails, and tracing |
 
 ### 📚 Documents · Search & RAG
@@ -367,6 +367,7 @@ Source of truth: [`app/shared/config.py`](app/shared/config.py).
 | `AGENT_MAX_REVISIONS` | Extra research rounds the LangGraph critic may request | `1` |
 | `AGENT_NODE_MAX_ATTEMPTS` | LangGraph node attempts on transient LLM errors | `2` |
 | `AGENTS_SDK_TRACING_ENABLED` | Export OpenAI Agents SDK traces without sensitive content | `true` |
+| `LANGGRAPH_REVIEWER_TOKEN` | Bearer token for the LangGraph resume endpoint | unset (resume disabled) |
 | `LANGGRAPH_POSTGRES_URL` | Postgres for LangGraph checkpoints (empty = in memory) | `postgresql://postgres:postgres@localhost:5432/agentic_ai` |
 | `PROMPT_*_SYSTEM` | Tunable system prompts per task | sensible defaults |
 

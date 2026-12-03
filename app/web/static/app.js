@@ -683,39 +683,64 @@ function approvalCard(data) {
     card.appendChild(wrap);
   });
 
+  const field = el("div", "field");
+  const label = el("label", null, "Reviewer token");
+  const token = el("input");
+  token.id = "langgraphReviewerToken";
+  token.type = "password";
+  label.htmlFor = token.id;
+  field.appendChild(label);
+  field.appendChild(token);
+  card.appendChild(field);
+
+  const error = el("div", "error-box");
+  error.setAttribute("role", "alert");
+  error.hidden = true;
   const actions = el("div", "approval-actions");
   const approve = el("button", "btn primary", "Approve");
   const reject = el("button", "btn ghost", "Reject");
   approve.type = reject.type = "button";
-  approve.addEventListener("click", () => resumeRun(data.thread_id, true, [approve, reject]));
-  reject.addEventListener("click", () => resumeRun(data.thread_id, false, [approve, reject]));
+  approve.addEventListener("click", () => resumeRun(data, true, [approve, reject], token, error));
+  reject.addEventListener("click", () => resumeRun(data, false, [approve, reject], token, error));
   actions.appendChild(approve);
   actions.appendChild(reject);
   card.appendChild(actions);
+  card.appendChild(error);
   return card;
 }
 
-async function resumeRun(threadId, approved, buttons) {
+async function resumeRun(run, approved, buttons, token, error) {
+  const reviewerToken = token.value.trim();
+  if (!reviewerToken) {
+    token.focus();
+    return;
+  }
+  error.hidden = true;
+  token.value = "";
   buttons.forEach((b) => (b.disabled = true));
   buttons[approved ? 0 : 1].textContent = approved ? "Approving…" : "Rejecting…";
   try {
     const res = await fetch("/research-agent-langgraph/resume", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ thread_id: threadId, approved }),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${reviewerToken}` },
+      body: JSON.stringify({ thread_id: run.thread_id, approval_id: run.approval_id, approved }),
     });
     const text = await res.text();
     let data;
     try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
     setStatus(res.status, res.ok);
     if (!res.ok) {
-      showError(data.detail || `Request failed (${res.status}).`);
-      return;
+      throw new Error(data.detail || `Request failed (${res.status}).`);
     }
     lastResultJson = data;
     renderResult(activeTool, data);
   } catch (err) {
-    showError(err.message || String(err));
+    error.textContent = err.message || String(err);
+    error.hidden = false;
+  } finally {
+    buttons.forEach((b) => (b.disabled = false));
+    buttons[0].textContent = "Approve";
+    buttons[1].textContent = "Reject";
   }
 }
 

@@ -9,6 +9,7 @@ from app.domains.ai_tasks.api.dependencies import (
     get_langgraph_research_agent_service,
     get_mcp_research_agent_service,
     get_research_agent_service,
+    require_langgraph_reviewer,
 )
 from app.domains.ai_tasks.api.schemas import (
     AgentsSDKResearchResponse,
@@ -200,7 +201,9 @@ async def research_agent_langgraph(
 
 
 @router.post(
-    "/research-agent-langgraph/resume", response_model=LangGraphResearchAgentResponse
+    "/research-agent-langgraph/resume",
+    response_model=LangGraphResearchAgentResponse,
+    dependencies=[Depends(require_langgraph_reviewer)],
 )
 async def research_agent_langgraph_resume(
     payload: ResearchAgentResumeRequest,
@@ -213,5 +216,6 @@ async def research_agent_langgraph_resume(
     return await service.resume(
         payload.thread_id,
         request.state.request_id,
+        approval_id=payload.approval_id,
         approved=payload.approved,
     )

@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 
 class AskRequest(BaseModel):
@@ -166,7 +166,8 @@ class ResearchAgentResumeRequest(BaseModel):
     """Human decision that resumes a paused LangGraph research run."""
 
     thread_id: str = Field(..., min_length=1, description="Run id to resume")
-    approved: bool = Field(
+    approval_id: str = Field(..., min_length=1, description="Pending approval id")
+    approved: StrictBool = Field(
         ..., description="Approve (true) or reject (false) the pending tool calls"
     )
 
@@ -184,6 +185,7 @@ class LangGraphResearchAgentResponse(ResearchAgentResponse):
 
     thread_id: str
     status: Literal["completed", "awaiting_approval"]
+    approval_id: str | None = None
     revisions: int = 0
     pending_tool_calls: list[PendingToolCall] = Field(default_factory=list)
 

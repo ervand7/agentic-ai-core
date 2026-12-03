@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     AGENT_ENABLE_REFLECTION: bool = Field(default=True)
     AGENT_MAX_REVISIONS: int = Field(default=1, ge=0, le=3)
     AGENT_NODE_MAX_ATTEMPTS: int = Field(default=2, ge=1, le=5)
+    LANGGRAPH_REVIEWER_TOKEN: SecretStr = SecretStr("")
     AGENTS_SDK_TRACING_ENABLED: bool = Field(default=True)
     LANGGRAPH_POSTGRES_URL: str = Field(
         default="postgresql://postgres:postgres@localhost:5432/agentic_ai"
